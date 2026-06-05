@@ -1,53 +1,77 @@
-import { useEffect, useRef } from 'react';
-import { Box, Typography, CircularProgress } from '@mui/material';
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { TopBar } from './components/chrome/TopBar';
+import { Fab } from './components/chrome/Fab';
+import { MapView } from './components/map/MapView';
+import { NewPinSheet } from './components/sheets/NewPinSheet';
+import { PinDetailSheet } from './components/sheets/PinDetailSheet';
+import { PlaceSearchSheet } from './components/sheets/PlaceSearchSheet';
+import { DevUserSwitcher } from './components/auth/DevUserSwitcher';
+import { Toaster } from './components/ui/sonner';
+
+const DEFAULT_CENTER = { lat: 37.5665, lng: 126.9780 };  // 시청
 
 function App() {
   const mapRef = useRef(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [newPinCoords, setNewPinCoords] = useState(null);
+  const [selectedPin, setSelectedPin] = useState(null);
 
-  useEffect(() => {
-    const initMap = () => {
-      if (mapRef.current && typeof window.kakao !== 'undefined' && typeof window.kakao.maps.Map !== 'undefined') {
-        const options = {
-          center: new window.kakao.maps.LatLng(33.450701, 126.570667),
-          level: 3,
-        };
-        new window.kakao.maps.Map(mapRef.current, options);
-        setIsLoading(false);
-      } else if (typeof window.kakao === 'undefined') {
-        setTimeout(initMap, 100);
-      } else {
-        setIsLoading(false);
-      }
-    };
+  const handleMapClick = useCallback((lat, lng) => {
+    setNewPinCoords({ lat, lng });
+  }, []);
 
-    if (document.readyState === 'complete') {
-      initMap();
-    } else {
-      window.addEventListener('load', initMap);
-      return () => window.removeEventListener('load', initMap);
-    }
+  const handlePinClick = useCallback((pin) => {
+    setSelectedPin(pin);
+  }, []);
+
+  const handleSearchSelect = useCallback((place) => {
+    const lat = parseFloat(place.y);
+    const lng = parseFloat(place.x);
+    if (mapRef.current) mapRef.current.panTo(lat, lng);
+    setNewPinCoords({ lat, lng });
+  }, []);
+
+  const handleFabClick = useCallback(() => {
+    const center = mapRef.current?.getCenter() ?? DEFAULT_CENTER;
+    setNewPinCoords(center);
   }, []);
 
   return (
-    <Box sx={{ width: '100vw', height: '100vh', display: 'flex', flexDirection: 'column' }}>
-      <Box sx={{ p: 2, bgcolor: 'primary.main', color: 'white' }}>
-        <Typography variant="h6">카카오맵</Typography>
-      </Box>
-      <Box sx={{ flex: 1, width: '100%', position: 'relative', minHeight: 0 }}>
-        <Box
-          id="map"
-          ref={mapRef}
-          sx={{ width: '100%', height: '100%' }}
-        />
-        {isLoading && (
-          <Box sx={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)' }}>
-            <CircularProgress />
-          </Box>
-        )}
-      </Box>
-    </Box>
+    <div className="w-screen h-screen flex flex-col overflow-hidden bg-background text-foreground">
+      <TopBar
+        onSearchClick={() => setSearchOpen(true)}
+        onProfileClick={() => setProfileOpen(true)}
+      />
+
+      <div className="flex-1 relative min-h-0">
+        <MapView ref={mapRef} onMapClick={handleMapClick} onPinClick={handlePinClick} />
+        <Fab onClick={handleFabClick} />
+      </div>
+
+      <PlaceSearchSheet
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        onSelect={handleSearchSelect}
+      />
+      <NewPinSheet
+        open={Boolean(newPinCoords)}
+        onClose={() => setNewPinCoords(null)}
+        lat={newPinCoords?.lat ?? DEFAULT_CENTER.lat}
+        lng={newPinCoords?.lng ?? DEFAULT_CENTER.lng}
+      />
+      <PinDetailSheet
+        open={Boolean(selectedPin)}
+        onClose={() => setSelectedPin(null)}
+        pin={selectedPin}
+      />
+      <DevUserSwitcher
+        open={profileOpen}
+        onOpenChange={setProfileOpen}
+      />
+
+      <Toaster />
+    </div>
   );
 }
 
